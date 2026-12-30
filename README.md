@@ -67,7 +67,7 @@ mapproxy-cookbook/
 
 ## Validation
 
-No local validation command or runtime-validation record is provided in this README. The pattern status remains design-only as stated above.
+Local configuration-check and seed dry-run scripts are documented in [docs/installation.md](docs/installation.md). They use a loopback-only temporary server and fail on startup/capabilities errors; they have not been runtime-validated in this audit. Their presence does not change the design-only pattern status.
 
 ## Coordinate reference systems and spatial semantics
 
