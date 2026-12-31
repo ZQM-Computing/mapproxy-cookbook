@@ -1,16 +1,30 @@
-#!/bin/bash
-# List the seed tasks without fetching tiles: --summary prints the
-# task list, --dry-run prints the tiles that would be seeded.
-# A real seed run (no --dry-run) needs a live source and is a
-# gate-3 validation item, not part of this pattern's runnable check.
-# Requires mapproxy.yaml from pattern 01 (copy it here first).
-# Fleet venv entry point (Node-1 wave11-venv); on Windows run from
-# Git Bash with MAPPROXY_SEED pointed at the venv executable, e.g.:
-#   MAPPROXY_SEED=C:/geo-tools/wave11-venv/Scripts/mapproxy-seed.exe bash run.sh
-set -u
+#!/usr/bin/env bash
+# Lists seed tasks and performs a dry run only. Never fetches tiles.
+set -Eeuo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MAPPROXY_SEED="${MAPPROXY_SEED:-mapproxy-seed}"
-echo "--- seed summary ---"
-"$MAPPROXY_SEED" -f mapproxy.yaml -s seed.yaml --summary
-echo "--- dry run (first 10 lines) ---"
-"$MAPPROXY_SEED" -f mapproxy.yaml -s seed.yaml --dry-run 2>&1 | head -10
-echo "OK: seed tasks listed without fetching tiles."
+CONFIG_FILE="$SCRIPT_DIR/mapproxy.yaml"
+SEED_FILE="$SCRIPT_DIR/seed.yaml"
+TMP_DIR="$(mktemp -d)"
+trap 'rm -rf "$TMP_DIR"' EXIT
+
+command -v "$MAPPROXY_SEED" >/dev/null 2>&1 || {
+  echo "MapProxy seed utility not found: $MAPPROXY_SEED" >&2
+  exit 127
+}
+[[ -s "$CONFIG_FILE" ]] || {
+  echo "Copy a reviewed MapProxy config to $CONFIG_FILE before running." >&2
+  exit 2
+}
+[[ -s "$SEED_FILE" ]] || {
+  echo "Seed configuration not found: $SEED_FILE" >&2
+  exit 2
+}
+
+echo "--- seed summary (no tile requests) ---"
+"$MAPPROXY_SEED" -f "$CONFIG_FILE" -s "$SEED_FILE" --summary
+
+echo "--- dry run (first 10 lines; no tile requests) ---"
+"$MAPPROXY_SEED" -f "$CONFIG_FILE" -s "$SEED_FILE" --dry-run >"$TMP_DIR/dry-run.log" 2>&1
+sed -n '1,10p' "$TMP_DIR/dry-run.log"
+echo "MapProxy seed dry-run completed; no tiles were fetched."
